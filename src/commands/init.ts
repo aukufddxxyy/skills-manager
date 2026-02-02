@@ -64,7 +64,7 @@ export async function initCommand(): Promise<void> {
 
     const selectedSkills = await checkbox({
       message: `Select skills from ${repo}:`,
-      choices: availableSkills.map(s => ({ name: s, value: s })),
+      choices: availableSkills.map(s => ({ name: s.name, value: s.name })),
     })
 
     if (selectedSkills.length > 0) {

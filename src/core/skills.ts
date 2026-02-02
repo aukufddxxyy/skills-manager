@@ -1,14 +1,64 @@
 import { cp, rm, readdir, access } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import { logger } from '../utils/logger.js'
+
+const SKILL_MARKER = 'SKILL.md'
+
+interface SkillInfo {
+  name: string
+  path: string
+}
+
+async function isSkillDir(dirPath: string): Promise<boolean> {
+  try {
+    await access(join(dirPath, SKILL_MARKER))
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function findSkillsRecursive(dir: string, skills: SkillInfo[]): Promise<void> {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true })
+    
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) {
+        continue
+      }
+      
+      const fullPath = join(dir, entry.name)
+      
+      if (await isSkillDir(fullPath)) {
+        skills.push({ name: entry.name, path: fullPath })
+      } else {
+        await findSkillsRecursive(fullPath, skills)
+      }
+    }
+  } catch {
+    return
+  }
+}
+
+export async function listAvailableSkills(repoDir: string): Promise<SkillInfo[]> {
+  const skills: SkillInfo[] = []
+  await findSkillsRecursive(repoDir, skills)
+  return skills.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function findSkillByName(repoDir: string, skillName: string): Promise<string | null> {
+  const skills = await listAvailableSkills(repoDir)
+  const found = skills.find(s => s.name === skillName)
+  return found?.path ?? null
+}
 
 export async function installSkill(
   skillName: string,
   repoDir: string,
   targetDir: string
 ): Promise<boolean> {
-  const skillPath = await findSkillPath(skillName, repoDir)
+  const skillPath = await findSkillByName(repoDir, skillName)
   
   if (!skillPath) {
     logger.warn(`Skill '${skillName}' not found in repository`)
@@ -24,25 +74,6 @@ export async function installSkill(
   await cp(skillPath, destPath, { recursive: true })
   
   return true
-}
-
-async function findSkillPath(skillName: string, repoDir: string): Promise<string | null> {
-  const possiblePaths = [
-    join(repoDir, skillName),
-    join(repoDir, 'skills', skillName),
-    join(repoDir, '.opencode', 'skills', skillName),
-  ]
-  
-  for (const p of possiblePaths) {
-    try {
-      await access(p)
-      return p
-    } catch {
-      continue
-    }
-  }
-  
-  return null
 }
 
 export async function removeSkill(skillName: string, targetDir: string): Promise<boolean> {
@@ -61,40 +92,19 @@ export async function listInstalledSkills(targetDir: string): Promise<string[]> 
     return []
   }
   
+  const skills: string[] = []
+  
   try {
     const entries = await readdir(targetDir, { withFileTypes: true })
-    return entries
-      .filter(e => e.isDirectory())
-      .map(e => e.name)
-      .sort()
+    
+    for (const entry of entries) {
+      if (entry.isDirectory() && await isSkillDir(join(targetDir, entry.name))) {
+        skills.push(entry.name)
+      }
+    }
   } catch {
     return []
   }
-}
-
-export async function listAvailableSkills(repoDir: string): Promise<string[]> {
-  const skillsDirs = [
-    repoDir,
-    join(repoDir, 'skills'),
-    join(repoDir, '.opencode', 'skills'),
-  ]
   
-  for (const dir of skillsDirs) {
-    try {
-      await access(dir)
-      const entries = await readdir(dir, { withFileTypes: true })
-      const skills = entries
-        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-        .map(e => e.name)
-        .sort()
-      
-      if (skills.length > 0) {
-        return skills
-      }
-    } catch {
-      continue
-    }
-  }
-  
-  return []
+  return skills.sort()
 }

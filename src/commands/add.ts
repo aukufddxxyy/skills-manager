@@ -47,9 +47,9 @@ export async function addCommand(source?: string): Promise<void> {
   const existingSkills = new Set(getAllSkills(config).map(s => s.skill))
   
   const choices = availableSkills.map(s => ({
-    name: existingSkills.has(s) ? `${s} (already added)` : s,
-    value: s,
-    disabled: existingSkills.has(s),
+    name: existingSkills.has(s.name) ? `${s.name} (already added)` : s.name,
+    value: s.name,
+    disabled: existingSkills.has(s.name),
   }))
 
   const selectedSkills = await checkbox({
