@@ -1,16 +1,12 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { select, checkbox, input } from '@inquirer/prompts'
+import { checkbox, input } from '@inquirer/prompts'
 import { readConfig, addSkillToSource, getAllSkills } from '../core/config.js'
 import { ensureRepo } from '../core/git.js'
 import { installSkill, listAvailableSkills } from '../core/skills.js'
 import { logger } from '../utils/logger.js'
 
-interface AddOptions {
-  source?: string
-}
-
-export async function addCommand(skillName: string | undefined, options: AddOptions): Promise<void> {
+export async function addCommand(source?: string): Promise<void> {
   const config = await readConfig()
 
   if (!config.target) {
@@ -18,28 +14,17 @@ export async function addCommand(skillName: string | undefined, options: AddOpti
     process.exit(1)
   }
 
-  let repo: string
+  let repo = source
   
-  if (options.source) {
-    repo = options.source
-  } else if (config.sources.length === 1) {
-    repo = config.sources[0].repo
-  } else if (config.sources.length > 1) {
-    repo = await select({
-      message: 'Select source repository:',
-      choices: [
-        ...config.sources.map(s => ({ name: s.repo, value: s.repo })),
-        { name: '+ Add new source...', value: '__new__' },
-      ],
-    })
-  } else {
-    repo = '__new__'
-  }
-
-  if (repo === '__new__') {
+  if (!repo) {
     repo = await input({
       message: 'Enter source repository (owner/repo):',
     })
+  }
+
+  if (!repo) {
+    logger.error('Source repository is required')
+    process.exit(1)
   }
 
   logger.dim('Fetching available skills...')
@@ -53,34 +38,26 @@ export async function addCommand(skillName: string | undefined, options: AddOpti
   }
 
   const availableSkills = await listAvailableSkills(repoDir)
-  const existingSkills = new Set(getAllSkills(config).map(s => s.skill))
-  const newSkills = availableSkills.filter(s => !existingSkills.has(s))
-
-  if (newSkills.length === 0) {
-    logger.warn('No new skills available to add')
+  
+  if (availableSkills.length === 0) {
+    logger.warn(`No skills found in ${repo}`)
     return
   }
 
-  let skillsToAdd: string[]
+  const existingSkills = new Set(getAllSkills(config).map(s => s.skill))
+  
+  const choices = availableSkills.map(s => ({
+    name: existingSkills.has(s) ? `${s} (already added)` : s,
+    value: s,
+    disabled: existingSkills.has(s),
+  }))
 
-  if (skillName) {
-    if (!availableSkills.includes(skillName)) {
-      logger.error(`Skill '${skillName}' not found in ${repo}`)
-      process.exit(1)
-    }
-    if (existingSkills.has(skillName)) {
-      logger.warn(`Skill '${skillName}' already exists in configuration`)
-      return
-    }
-    skillsToAdd = [skillName]
-  } else {
-    skillsToAdd = await checkbox({
-      message: `Select skills to add from ${repo}:`,
-      choices: newSkills.map(s => ({ name: s, value: s })),
-    })
-  }
+  const selectedSkills = await checkbox({
+    message: `Select skills from ${repo}:`,
+    choices,
+  })
 
-  if (skillsToAdd.length === 0) {
+  if (selectedSkills.length === 0) {
     logger.warn('No skills selected')
     return
   }
@@ -89,7 +66,7 @@ export async function addCommand(skillName: string | undefined, options: AddOpti
   await mkdir(targetDir, { recursive: true })
 
   let added = 0
-  for (const skill of skillsToAdd) {
+  for (const skill of selectedSkills) {
     await addSkillToSource(skill, repo)
     const success = await installSkill(skill, repoDir, targetDir)
     if (success) {

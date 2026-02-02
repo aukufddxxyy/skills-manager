@@ -26,9 +26,8 @@ program
   .action(installCommand)
 
 program
-  .command('add [skill]')
-  .description('Add skill(s) to configuration and install them')
-  .option('-s, --source <repo>', 'Source repository')
+  .command('add [source]')
+  .description('Add skills from a source repository')
   .action(addCommand)
 
 program
