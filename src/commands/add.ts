@@ -5,6 +5,7 @@ import { readConfig, addSkillToSource, getAllSkills } from '../core/config.js'
 import { ensureRepo } from '../core/git.js'
 import { installSkill, listAvailableSkills } from '../core/skills.js'
 import { logger } from '../utils/logger.js'
+import pc from 'picocolors'
 
 export async function addCommand(source?: string): Promise<void> {
   const config = await readConfig()
@@ -45,15 +46,25 @@ export async function addCommand(source?: string): Promise<void> {
   }
 
   const existingSkills = new Set(getAllSkills(config).map(s => s.skill))
-  
-  const choices = availableSkills.map(s => ({
-    name: existingSkills.has(s.name) ? `${s.name} (already added)` : s.name,
-    value: s.name,
-    disabled: existingSkills.has(s.name),
-  }))
+  const newSkills = availableSkills.filter(s => !existingSkills.has(s.name))
+
+  if (newSkills.length === 0) {
+    logger.info(`All ${availableSkills.length} skills from ${repo} are already added`)
+    logger.dim('Use "skm update" to update existing skills')
+    return
+  }
+
+  const choices = availableSkills.map(s => {
+    const isExisting = existingSkills.has(s.name)
+    return {
+      name: isExisting ? pc.dim(`${s.name} (already added)`) : s.name,
+      value: s.name,
+      disabled: isExisting,
+    }
+  })
 
   const selectedSkills = await checkbox({
-    message: `Select skills from ${repo}:`,
+    message: `Select skills from ${repo}: (${newSkills.length} available, ${availableSkills.length - newSkills.length} already added)`,
     choices,
   })
 
