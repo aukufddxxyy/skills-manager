@@ -1,0 +1,4 @@
+skills:
+  - vueuse/skills
+target: .opencode/skills
+source: vueuse/skills

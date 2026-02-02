@@ -13,32 +13,38 @@ export async function listCommand(): Promise<void> {
   }
 
   const targetDir = join(process.cwd(), config.target)
-  const installed = await listInstalledSkills(targetDir)
-  const configured = new Set(config.skills)
+  const installed = new Set(await listInstalledSkills(targetDir))
 
   logger.info(`Skills in ${config.target}:\n`)
 
-  if (config.skills.length === 0 && installed.length === 0) {
-    logger.dim('  No skills configured or installed')
+  if (config.sources.length === 0) {
+    logger.dim('  No sources configured')
     return
   }
 
-  const allSkills = new Set([...config.skills, ...installed])
-  const sortedSkills = [...allSkills].sort()
+  const configuredSkills = new Set<string>()
 
-  for (const skill of sortedSkills) {
-    const inConfig = configured.has(skill)
-    const isInstalled = installed.includes(skill)
-
-    let status: string
-    if (inConfig && isInstalled) {
-      status = pc.green('installed')
-    } else if (inConfig && !isInstalled) {
-      status = pc.yellow('not installed')
+  for (const source of config.sources) {
+    logger.log(pc.bold(`  ${source.repo}`))
+    
+    if (source.skills.length === 0) {
+      logger.dim('    (no skills)')
     } else {
-      status = pc.dim('orphaned')
+      for (const skill of source.skills) {
+        configuredSkills.add(skill)
+        const isInstalled = installed.has(skill)
+        const status = isInstalled ? pc.green('installed') : pc.yellow('not installed')
+        logger.log(`    ${skill} ${pc.dim('─')} ${status}`)
+      }
     }
+    logger.log('')
+  }
 
-    logger.log(`  ${skill} ${pc.dim('─')} ${status}`)
+  const orphaned = [...installed].filter(s => !configuredSkills.has(s))
+  if (orphaned.length > 0) {
+    logger.log(pc.dim('  Orphaned (not in config):'))
+    for (const skill of orphaned) {
+      logger.log(`    ${skill} ${pc.dim('─')} ${pc.dim('orphaned')}`)
+    }
   }
 }

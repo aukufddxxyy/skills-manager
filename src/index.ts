@@ -26,9 +26,9 @@ program
   .action(installCommand)
 
 program
-  .command('add <skill>')
-  .description('Add a skill to configuration and install it')
-  .option('-s, --source <repo>', 'Override source repository')
+  .command('add [skill]')
+  .description('Add skill(s) to configuration and install them')
+  .option('-s, --source <repo>', 'Source repository')
   .action(addCommand)
 
 program

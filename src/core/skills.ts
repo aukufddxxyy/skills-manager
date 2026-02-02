@@ -71,3 +71,30 @@ export async function listInstalledSkills(targetDir: string): Promise<string[]> 
     return []
   }
 }
+
+export async function listAvailableSkills(repoDir: string): Promise<string[]> {
+  const skillsDirs = [
+    repoDir,
+    join(repoDir, 'skills'),
+    join(repoDir, '.opencode', 'skills'),
+  ]
+  
+  for (const dir of skillsDirs) {
+    try {
+      await access(dir)
+      const entries = await readdir(dir, { withFileTypes: true })
+      const skills = entries
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name)
+        .sort()
+      
+      if (skills.length > 0) {
+        return skills
+      }
+    } catch {
+      continue
+    }
+  }
+  
+  return []
+}
