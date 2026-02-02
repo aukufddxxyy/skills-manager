@@ -31,9 +31,9 @@ program
   .action(addCommand)
 
 program
-  .command('remove <skill>')
+  .command('remove [target]')
   .alias('rm')
-  .description('Remove a skill from configuration and delete files')
+  .description('Remove a skill or repo (interactive if no target specified)')
   .action(removeCommand)
 
 program
